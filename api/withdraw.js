@@ -1,5 +1,5 @@
 const { db, rpc, getState, refreshOnchain, env, route } = require('../lib/core');
-const { finishCheck } = require('../lib/withdrawals');
+const { finishCheck, notify } = require('../lib/withdrawals');
 module.exports = route(async ({ uid, body }) => {
   if (body.action === 'check') {
     const { data, error } = await db().from('withdrawals').select('id').eq('user_id', uid).eq('status', 'Checking');
@@ -11,6 +11,7 @@ module.exports = route(async ({ uid, body }) => {
   env('ADMIN_GROUP_ID'); // fail before touching the balance if the group is not configured
   const amt = Number(body.amount); if (!(amt > 0) || !isFinite(amt)) throw new Error('BAD_AMOUNT');
   await refreshOnchain(uid, 0, true);
-  const id = await rpc('request_withdrawal', { uid, amt });
+  const id = await rpc('request_withdrawal', { uid, amt }); // holding was just re-read from the chain
+  await notify(id);
   return { id, state: await getState(uid) };
 });
