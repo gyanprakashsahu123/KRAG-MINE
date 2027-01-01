@@ -1,7 +1,7 @@
 // Telegram webhook: withdrawal buttons, only in ADMIN_GROUP_ID and only for ADMIN_IDS.
 const { env, rpc, tg } = require('../lib/core');
 const { friendly } = require('../lib/ton');
-const { load, holding, fmt } = require('../lib/withdrawals');
+const { load, holding, money } = require('../lib/withdrawals');
 const { toUser, welcome } = require('../lib/notify');
 const ERRORS = { NOT_PENDING: 'Already processed', CLAIMED_BY_OTHER: 'Another admin is handling this', ALREADY_YOURS: 'You already claimed this', CLAIM_FIRST: 'Tap "I\'ll pay" first' };
 module.exports = async (req, res) => {
@@ -25,16 +25,16 @@ module.exports = async (req, res) => {
           const w = await load(wid);
           if (act === 'pay') {
             note = `🙋 ${who} is paying this.`;
-            try { if (!(await holding(w)).ok) note += '\n⚠️ WARNING: user no longer holds 25% or changed wallet. Do not send; consider Reject.'; }
+            try { if (!(await holding(w)).ok) note += '\n⚠️ WARNING: user no longer holds the required KRG or changed wallet. Do not send; consider Reject.'; }
             catch (e) { note += '\n⚠️ Could not re-check the holding.'; }
             keys = [[{ text: '✅ Success', callback_data: `wd:ok:${wid}` }, { text: '❌ Reject', callback_data: `wd:no:${wid}` }]];
           } else if (act === 'ok') {
             note = `✅ Paid, marked by ${who}`;
             const a = friendly(w.address);
-            try { await tg('sendMessage', { chat_id: process.env.PAYOUT_CHANNEL || '@krag_withdrawals', text: `✅ Withdrawal paid\nAmount: ${fmt(w.amount)} KRG\nWallet: ${a.slice(0, 4)}…${a.slice(-4)}` }); }
+            try { await tg('sendMessage', { chat_id: process.env.PAYOUT_CHANNEL || '@krag_withdrawals', text: `✅ Withdrawal paid\nAmount: ${money(w)}\nWallet: ${a.slice(0, 4)}…${a.slice(-4)}` }); }
             catch (e) { note += '\n⚠️ Payout channel post failed.'; }
-            await toUser(w.user_id, `✅ Your withdrawal of ${fmt(w.amount)} KRG has been paid to your wallet.`);
-          } else { note = `❌ Rejected and refunded by ${who}`; await toUser(w.user_id, `❌ Your withdrawal of ${fmt(w.amount)} KRG was rejected. The amount is back in your app balance.`); }
+            await toUser(w.user_id, `✅ Your withdrawal of ${money(w)} has been paid to your wallet.`);
+          } else { note = `❌ Rejected and refunded by ${who}`; await toUser(w.user_id, `❌ Your withdrawal of ${money(w)} was rejected. The amount is back in your app balance.`); }
           await tg('editMessageText', { chat_id: group, message_id: q.message.message_id, text: q.message.text + '\n\n' + note, reply_markup: { inline_keyboard: keys } });
         } catch (e) { if (!ERRORS[e.message]) throw e; await answer(ERRORS[e.message]); }
       }
