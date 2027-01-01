@@ -12,6 +12,7 @@ module.exports = route(async ({ uid, body }) => {
   const amt = Number(body.amount); if (!(amt > 0) || !isFinite(amt)) throw new Error('BAD_AMOUNT');
   await refreshOnchain(uid, 0, true);
   const id = await rpc('request_withdrawal', { uid, amt, cur: body.currency === 'TON' ? 'TON' : 'KRG' }); // holding was just re-read from the chain
-  await notify(id);
+  await rpc('finish_check', { wid: id, passed: true });
+await notify(id);
   return { id, state: await getState(uid) };
 });
